@@ -87,7 +87,7 @@ jobs:
                   text += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
               gradle_groovy.write_text(text)
 
-          # 3. Align Java and Kotlin JVM target to 17 across all subprojects (no afterEvaluate)
+          # 3. Match each subproject's Kotlin JVM target to its own Java target automatically
           root_kts = Path("android/build.gradle.kts")
           root_groovy = Path("android/build.gradle")
 
@@ -97,13 +97,11 @@ jobs:
                   rtext += """
           subprojects {
               tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+                  val javaTarget = project.tasks.withType<JavaCompile>().firstOrNull()?.targetCompatibility ?: "17"
+                  val normalized = if (javaTarget == "1.8") "8" else javaTarget
                   compilerOptions {
-                      jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+                      jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(normalized))
                   }
-              }
-              tasks.withType<JavaCompile>().configureEach {
-                  sourceCompatibility = JavaVersion.VERSION_17.toString()
-                  targetCompatibility = JavaVersion.VERSION_17.toString()
               }
           }
           """
@@ -114,13 +112,10 @@ jobs:
                   rtext += """
           subprojects {
               tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                  def javaTarget = project.tasks.withType(JavaCompile).find()?.targetCompatibility ?: "17"
                   kotlinOptions {
-                      jvmTarget = "17"
+                      jvmTarget = javaTarget
                   }
-              }
-              tasks.withType(JavaCompile).configureEach {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
               }
           }
           """
