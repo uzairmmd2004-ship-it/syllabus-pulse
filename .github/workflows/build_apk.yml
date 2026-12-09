@@ -91,7 +91,7 @@ jobs:
                   text += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
               gradle_groovy.write_text(text)
 
-          # 3. Align Kotlin JVM target and enforce compileSdk 36 across all plugin libraries
+          # 3. Align Kotlin JVM target and enforce compileSdk 36 AFTER each plugin evaluates
           root_kts = Path("android/build.gradle.kts")
           root_groovy = Path("android/build.gradle")
 
@@ -100,10 +100,13 @@ jobs:
               if "KotlinCompile" not in rtext:
                   rtext += """
           subprojects {
-              plugins.withId("com.android.library") {
-                  extensions.configure<com.android.build.gradle.LibraryExtension> {
-                      compileSdk = 36
-                  }
+              val applyFixes: Project.() -> Unit = {
+                  extensions.findByType<com.android.build.gradle.BaseExtension>()?.compileSdkVersion(36)
+              }
+              if (state.executed) {
+                  applyFixes()
+              } else {
+                  afterEvaluate { applyFixes() }
               }
               tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
                   val javaTarget = project.tasks.withType<JavaCompile>().firstOrNull()?.targetCompatibility ?: "17"
@@ -119,10 +122,15 @@ jobs:
               if "KotlinCompile" not in rtext:
                   rtext += """
           subprojects {
-              plugins.withId("com.android.library") {
-                  android {
-                      compileSdkVersion 36
+              def applyFixes = {
+                  if (project.hasProperty("android")) {
+                      project.android.compileSdkVersion 36
                   }
+              }
+              if (project.state.executed) {
+                  applyFixes()
+              } else {
+                  project.afterEvaluate { applyFixes() }
               }
               tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
                   def javaTarget = project.tasks.withType(JavaCompile).find()?.targetCompatibility ?: "17"
