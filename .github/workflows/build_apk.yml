@@ -87,7 +87,7 @@ jobs:
                   text += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
               gradle_groovy.write_text(text)
 
-          # 3. Align Java and Kotlin JVM target across all subprojects (fixes flutter_timezone mismatch)
+          # 3. Align Java and Kotlin JVM target to 17 across all subprojects
           root_kts = Path("android/build.gradle.kts")
           root_groovy = Path("android/build.gradle")
 
@@ -96,14 +96,22 @@ jobs:
               if "KotlinCompile" not in rtext:
                   rtext += """
           subprojects {
+              afterEvaluate {
+                  extensions.findByType<com.android.build.gradle.BaseExtension>()?.apply {
+                      compileOptions {
+                          sourceCompatibility = JavaVersion.VERSION_17
+                          targetCompatibility = JavaVersion.VERSION_17
+                      }
+                  }
+              }
               tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
                   compilerOptions {
-                      jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+                      jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
                   }
               }
               tasks.withType<JavaCompile>().configureEach {
-                  sourceCompatibility = JavaVersion.VERSION_11.toString()
-                  targetCompatibility = JavaVersion.VERSION_11.toString()
+                  sourceCompatibility = JavaVersion.VERSION_17.toString()
+                  targetCompatibility = JavaVersion.VERSION_17.toString()
               }
           }
           """
@@ -113,14 +121,24 @@ jobs:
               if "KotlinCompile" not in rtext:
                   rtext += """
           subprojects {
+              afterEvaluate {
+                  if (project.hasProperty("android")) {
+                      android {
+                          compileOptions {
+                              sourceCompatibility JavaVersion.VERSION_17
+                              targetCompatibility JavaVersion.VERSION_17
+                          }
+                      }
+                  }
+              }
               tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
                   kotlinOptions {
-                      jvmTarget = "11"
+                      jvmTarget = "17"
                   }
               }
               tasks.withType(JavaCompile).configureEach {
-                  sourceCompatibility = JavaVersion.VERSION_11
-                  targetCompatibility = JavaVersion.VERSION_11
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
               }
           }
           """
