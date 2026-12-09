@@ -98,9 +98,8 @@ jobs:
           subprojects {
               tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
                   val javaTarget = project.tasks.withType<JavaCompile>().firstOrNull()?.targetCompatibility ?: "17"
-                  val normalized = if (javaTarget == "1.8") "8" else javaTarget
                   compilerOptions {
-                      jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(normalized))
+                      jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(javaTarget))
                   }
               }
           }
