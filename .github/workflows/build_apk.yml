@@ -28,10 +28,11 @@ jobs:
       - name: Generate Android skeleton
         run: flutter create --platforms=android .
 
-      - name: Configure Android permissions, desugaring, and JVM target
+      - name: Configure Android permissions, desugaring, compileSdk 36, and JVM target
         run: |
           python3 - << 'EOF'
           from pathlib import Path
+          import re
 
           # 1. Add notification & boot permissions + receivers to AndroidManifest.xml
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
@@ -60,12 +61,13 @@ jobs:
 
           manifest_path.write_text(manifest)
 
-          # 2. Enable coreLibraryDesugaring in android/app/build.gradle(.kts)
+          # 2. Enable coreLibraryDesugaring and set compileSdk = 36 in android/app/build.gradle(.kts)
           gradle_kts = Path("android/app/build.gradle.kts")
           gradle_groovy = Path("android/app/build.gradle")
 
           if gradle_kts.exists():
               text = gradle_kts.read_text()
+              text = re.sub(r"compileSdk\s*=\s*[^\n]+", "compileSdk = 36", text)
               if "isCoreLibraryDesugaringEnabled" not in text:
                   text = text.replace(
                       "compileOptions {",
@@ -77,6 +79,8 @@ jobs:
               gradle_kts.write_text(text)
           elif gradle_groovy.exists():
               text = gradle_groovy.read_text()
+              text = re.sub(r"compileSdkVersion\s+[^\n]+", "compileSdkVersion 36", text)
+              text = re.sub(r"compileSdk\s+[^\n]+", "compileSdk 36", text)
               if "coreLibraryDesugaringEnabled" not in text:
                   text = text.replace(
                       "compileOptions {",
@@ -87,7 +91,7 @@ jobs:
                   text += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
               gradle_groovy.write_text(text)
 
-          # 3. Match each subproject's Kotlin JVM target to its own Java target automatically
+          # 3. Align Kotlin JVM target and enforce compileSdk 36 across all plugin libraries
           root_kts = Path("android/build.gradle.kts")
           root_groovy = Path("android/build.gradle")
 
@@ -96,6 +100,11 @@ jobs:
               if "KotlinCompile" not in rtext:
                   rtext += """
           subprojects {
+              plugins.withId("com.android.library") {
+                  extensions.configure<com.android.build.gradle.LibraryExtension> {
+                      compileSdk = 36
+                  }
+              }
               tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
                   val javaTarget = project.tasks.withType<JavaCompile>().firstOrNull()?.targetCompatibility ?: "17"
                   compilerOptions {
@@ -110,6 +119,11 @@ jobs:
               if "KotlinCompile" not in rtext:
                   rtext += """
           subprojects {
+              plugins.withId("com.android.library") {
+                  android {
+                      compileSdkVersion 36
+                  }
+              }
               tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
                   def javaTarget = project.tasks.withType(JavaCompile).find()?.targetCompatibility ?: "17"
                   kotlinOptions {
